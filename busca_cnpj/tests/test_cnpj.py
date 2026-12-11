@@ -215,3 +215,71 @@ class TestConfirmCnpjData(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class TestConfirmRoutesRegisteredSupplier(unittest.TestCase):
+	"""An already registered Supplier goes to the `busca_cnpj_change_handler` hook instead of being overwritten."""
+
+	def setUp(self):
+		try:
+			from busca_cnpj import api
+		except ModuleNotFoundError as exc:
+			self.skipTest(f"needs frappe: {exc}")
+		self.api = api
+
+	def _confirm(self, handlers, registered):
+		api = self.api
+		handler = mock.MagicMock(return_value={"unchanged": True})
+		with (
+			mock.patch.object(api.frappe, "get_hooks", return_value=handlers),
+			mock.patch.object(api.frappe, "get_attr", return_value=handler),
+			mock.patch.object(api, "_has_registry_data", return_value=registered),
+			mock.patch.object(api, "apply_cnpj_data", return_value={"supplier": "X"}) as apply,
+		):
+			result = api.confirm_cnpj_data("X", json.dumps({"razao_social": "X"}))
+		return result, handler, apply
+
+	def test_registered_supplier_goes_to_handler(self):
+		result, handler, apply = self._confirm(["app.handler"], registered=True)
+		self.assertEqual(result, {"unchanged": True})
+		handler.assert_called_once_with("X", {"razao_social": "X"})
+		apply.assert_not_called()
+
+	def test_first_fill_or_no_handler_applies_directly(self):
+		for handlers, registered in (([], True), (["app.handler"], False)):
+			result, handler, apply = self._confirm(handlers, registered)
+			self.assertEqual(result, {"supplier": "X"})
+			handler.assert_not_called()
+			apply.assert_called_once_with("X", {"razao_social": "X"})
+
+
+class TestApplyCnpjDataRegistryFields(unittest.TestCase):
+	def test_partners_and_registry_fields_are_written(self):
+		try:
+			from busca_cnpj import api
+		except ModuleNotFoundError as exc:
+			self.skipTest(f"needs frappe: {exc}")
+		supplier = mock.MagicMock()
+		supplier.name = "X"
+		data = {
+			"razao_social": "X",
+			"nome_fantasia": "Fantasia",
+			"natureza_juridica": "206-2 - Sociedade Empresária Limitada",
+			"socios": [{"nome": "Ana", "qualificacao": "Sócio"}, {"nome": "", "qualificacao": "?"}],
+		}
+		with (
+			mock.patch.object(api.frappe.defaults, "get_global_default", return_value="Naming Series"),
+			mock.patch.object(api.frappe, "get_doc", return_value=supplier),
+			mock.patch.object(api, "_create_address", return_value=None),
+			mock.patch.object(api, "_create_contact", return_value=None),
+		):
+			api.apply_cnpj_data("X", data)
+		self.assertEqual(supplier.custom_busca_cnpj_trade_name, "Fantasia")
+		self.assertEqual(supplier.custom_busca_cnpj_legal_nature, "206-2 - Sociedade Empresária Limitada")
+		supplier.append.assert_any_call(
+			"custom_busca_cnpj_partners", {"partner_name": "Ana", "qualification": "Sócio"}
+		)
+		partner_calls = [
+			c for c in supplier.append.call_args_list if c.args[0] == "custom_busca_cnpj_partners"
+		]
+		self.assertEqual(len(partner_calls), 1)

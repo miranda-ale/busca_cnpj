@@ -20,6 +20,32 @@ CUSTOM_FIELDS = {
 			"options": "CNPJ Supplier CNAE",
 			"insert_after": "cnae_section",
 		},
+		{
+			"fieldname": "custom_busca_cnpj_registry_section",
+			"fieldtype": "Section Break",
+			"label": "Dados Cadastrais (Receita Federal)",
+			"insert_after": "cnaes",
+			"collapsible": 1,
+		},
+		{
+			"fieldname": "custom_busca_cnpj_trade_name",
+			"fieldtype": "Data",
+			"label": "Nome Fantasia",
+			"insert_after": "custom_busca_cnpj_registry_section",
+		},
+		{
+			"fieldname": "custom_busca_cnpj_legal_nature",
+			"fieldtype": "Data",
+			"label": "Natureza Jurídica / Tipo Empresarial",
+			"insert_after": "custom_busca_cnpj_trade_name",
+		},
+		{
+			"fieldname": "custom_busca_cnpj_partners",
+			"fieldtype": "Table",
+			"label": "Quadro Societário",
+			"options": "CNPJ Supplier Partner",
+			"insert_after": "custom_busca_cnpj_legal_nature",
+		},
 	],
 	"Employee": [
 		{

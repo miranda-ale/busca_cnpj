@@ -23,7 +23,12 @@ It is also used by another app on the bench: `integracoes_customizadas` depends 
     if a supplier with that name already exists, it keeps the original and logs to the Error Log;
   - it creates or updates the **Address** (type *Office*, primary) and the **Contact** (first QSA partner as name and
     qualification as designation, phone and e-mail), both linked to the supplier, and sets them as primary. A failure
-    in one of them does not undo the rest: it goes to the Error Log and the user receives a warning.
+    in one of them does not undo the rest: it goes to the Error Log and the user receives a warning;
+  - it also stores trade name, legal nature and the partners (QSA) on the Supplier ("Dados Cadastrais (Receita
+    Federal)" section).
+- **Already registered Supplier**: if the Supplier already holds registry data (CNAEs or primary address) and another
+  app registers the `busca_cnpj_change_handler` hook (`handler(supplier_name, data) -> dict`), `confirm_cnpj_data`
+  hands the data to it instead of overwriting the Supplier. CLM uses it to record a draft registry change.
 - **Sources with fallback**: tries [CNPJ.ws](https://publica.cnpj.ws) first; if that source does not answer
   successfully, tries [BrasilAPI](https://brasilapi.com.br) and, last, [Minha Receita](https://minhareceita.org). The
   CNPJ.ws response is converted to the BrasilAPI format (`_normalize_cnpjws`), which is the format used by

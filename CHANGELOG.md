@@ -24,6 +24,14 @@ that of the commit marked by the tag. The "Unreleased" entries come from commits
 
 ## Unreleased
 
+- Supplier keeps the full registry snapshot: new custom fields `custom_busca_cnpj_trade_name` (Nome Fantasia),
+  `custom_busca_cnpj_legal_nature` (Natureza Jurídica / Tipo Empresarial) and `custom_busca_cnpj_partners`
+  (Quadro Societário, child DocType `CNPJ Supplier Partner`), created by `after_migrate`.
+- The write path moved to `apply_cnpj_data(supplier_name, data)` (not whitelisted). `confirm_cnpj_data` keeps its
+  signature; when the Supplier already holds registry data (CNAEs or primary address) and an app registers the
+  `busca_cnpj_change_handler` hook, the data goes to that handler instead of overwriting the Supplier (CLM records a
+  draft `CLM Supplier Change`). The dialog shows "no differences" or opens the draft.
+
 - Phase 2: DocType `CNAE Fornecedor` -> `CNPJ Supplier CNAE` with patch `s01_rename_cnae_doctype` (see `docs/adr-005-persisted-names-phase-2.md`).
 
 - Naming and language standardization (phase 1): identifiers in Python, JavaScript and tests renamed from Portuguese
