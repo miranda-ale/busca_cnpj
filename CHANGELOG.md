@@ -24,13 +24,16 @@ that of the commit marked by the tag. The "Unreleased" entries come from commits
 
 ## Unreleased
 
-- Supplier keeps the full registry snapshot: new custom fields `custom_busca_cnpj_trade_name` (Nome Fantasia),
-  `custom_busca_cnpj_legal_nature` (Natureza Jurídica / Tipo Empresarial) and `custom_busca_cnpj_partners`
-  (Quadro Societário, child DocType `CNPJ Supplier Partner`), created by `after_migrate`.
+- Supplier keeps the full registry snapshot in a new last tab, "Dados Cadastrais": CNAEs (moved from the main tab),
+  `custom_busca_cnpj_trade_name` (Nome Fantasia), `custom_busca_cnpj_legal_nature` (Natureza Jurídica / Tipo
+  Empresarial) and `custom_busca_cnpj_partners` (Quadro Societário, child DocType `CNPJ Supplier Partner`), created by
+  `after_migrate`. `adjust_supplier_layout` moves these fields to the end of a customized `field_order` (Customize
+  Form), which would otherwise override `insert_after`.
 - The write path moved to `apply_cnpj_data(supplier_name, data)` (not whitelisted). `confirm_cnpj_data` keeps its
   signature; when the Supplier already holds registry data (CNAEs or primary address) and an app registers the
-  `busca_cnpj_change_handler` hook, the data goes to that handler instead of overwriting the Supplier (CLM records a
-  draft `CLM Supplier Change`). The dialog shows "no differences" or opens the draft.
+  `busca_cnpj_change_handler` hook, the data goes to that handler instead of overwriting the Supplier. The dialog shows
+  "no differences" (`{unchanged: true}`) or, for `{review: {...}}`, stores it in `frm.busca_cnpj_review` and triggers the
+  form event `busca_cnpj_review` (CLM opens its registry change dialog).
 
 - Phase 2: DocType `CNAE Fornecedor` -> `CNPJ Supplier CNAE` with patch `s01_rename_cnae_doctype` (see `docs/adr-005-persisted-names-phase-2.md`).
 

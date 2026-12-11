@@ -283,3 +283,32 @@ class TestApplyCnpjDataRegistryFields(unittest.TestCase):
 			c for c in supplier.append.call_args_list if c.args[0] == "custom_busca_cnpj_partners"
 		]
 		self.assertEqual(len(partner_calls), 1)
+
+
+class TestSupplierLayout(unittest.TestCase):
+	def test_registry_fields_move_to_the_end_of_a_customized_field_order(self):
+		try:
+			from busca_cnpj import setup
+		except ModuleNotFoundError as exc:
+			self.skipTest(f"needs frappe: {exc}")
+		ours = [df["fieldname"] for df in setup.CUSTOM_FIELDS["Supplier"]]
+		current = ["supplier_name", "tax_id", "cnae_section", "cnaes", "country", "portal_users"]
+		with (
+			mock.patch.object(setup.frappe.db, "get_value", return_value=json.dumps(current)),
+			mock.patch.object(setup, "make_property_setter") as make,
+		):
+			setup.adjust_supplier_layout()
+		order = json.loads(make.call_args.args[3])
+		self.assertEqual(order, ["supplier_name", "tax_id", "country", "portal_users", *ours])
+
+	def test_no_customized_field_order_is_left_alone(self):
+		try:
+			from busca_cnpj import setup
+		except ModuleNotFoundError as exc:
+			self.skipTest(f"needs frappe: {exc}")
+		with (
+			mock.patch.object(setup.frappe.db, "get_value", return_value=None),
+			mock.patch.object(setup, "make_property_setter") as make,
+		):
+			setup.adjust_supplier_layout()
+		make.assert_not_called()

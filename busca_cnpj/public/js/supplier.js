@@ -395,7 +395,7 @@ function _call_confirm(frm, data) {
 			if (!r.message) return;
 
 			const res = r.message;
-			// Supplier already registered: another app (e.g. CLM) recorded the change instead of overwriting it.
+			// Supplier already registered: another app (e.g. CLM) handles the change instead of overwriting it.
 			if (res.unchanged) {
 				frappe.msgprint({
 					title: __("Consulta CNPJ"),
@@ -404,17 +404,9 @@ function _call_confirm(frm, data) {
 				});
 				return;
 			}
-			if (res.change_doctype && res.change) {
-				frappe.show_alert(
-					{
-						message: __(
-							"Alteração cadastral registrada em rascunho. Confira, anexe o documento e submeta."
-						),
-						indicator: "orange",
-					},
-					10
-				);
-				frappe.set_route("Form", res.change_doctype, res.change);
+			if (res.review) {
+				frm.busca_cnpj_review = res.review;
+				frm.trigger("busca_cnpj_review");
 				return;
 			}
 

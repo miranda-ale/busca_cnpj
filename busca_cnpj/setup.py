@@ -6,12 +6,19 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 
 CUSTOM_FIELDS = {
 	"Supplier": [
+		# Registry data lives in its own last tab ("Dados Cadastrais"), after ERPNext's portal users tab.
+		{
+			"fieldname": "custom_busca_cnpj_registry_tab",
+			"fieldtype": "Tab Break",
+			"label": "Dados Cadastrais",
+			"insert_after": "column_break_1mqv",
+		},
 		{
 			"fieldname": "cnae_section",
 			"fieldtype": "Section Break",
 			"label": "CNAEs",
-			"insert_after": "tax_id",
-			"collapsible": 1,
+			"insert_after": "custom_busca_cnpj_registry_tab",
+			"collapsible": 0,
 		},
 		{
 			"fieldname": "cnaes",
@@ -25,7 +32,7 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Section Break",
 			"label": "Dados Cadastrais (Receita Federal)",
 			"insert_after": "cnaes",
-			"collapsible": 1,
+			"collapsible": 0,
 		},
 		{
 			"fieldname": "custom_busca_cnpj_trade_name",
@@ -69,6 +76,7 @@ CUSTOM_FIELDS = {
 def after_install():
 	create_custom_fields(CUSTOM_FIELDS, update=True)
 	adjust_address_layout()
+	adjust_supplier_layout()
 	disable_legacy_cnpj_scripts()
 
 
@@ -90,6 +98,27 @@ def adjust_address_layout():
 	if current and json.loads(current) == fieldnames:
 		return
 	make_property_setter("Address", None, "field_order", json.dumps(fieldnames), "Data", for_doctype=True)
+
+
+def adjust_supplier_layout():
+	"""Keep the registry fields together in the last tab ("Dados Cadastrais").
+
+	A `field_order` Property Setter (saved by Customize Form) overrides `insert_after`: when one exists, move this
+	app's Supplier fields to its end, in CUSTOM_FIELDS order. Fields of other apps placed after them by
+	`insert_after` (e.g. CLM's change history) follow them.
+	"""
+	current = frappe.db.get_value(
+		"Property Setter",
+		{"doc_type": "Supplier", "doctype_or_field": "DocType", "property": "field_order"},
+		"value",
+	)
+	if not current:
+		return
+	ours = [df["fieldname"] for df in CUSTOM_FIELDS["Supplier"]]
+	fieldnames = [f for f in json.loads(current) if f not in ours] + ours
+	if json.loads(current) == fieldnames:
+		return
+	make_property_setter("Supplier", None, "field_order", json.dumps(fieldnames), "Data", for_doctype=True)
 
 
 def after_migrate():
