@@ -286,20 +286,39 @@ class TestApplyCnpjDataRegistryFields(unittest.TestCase):
 
 
 class TestSupplierLayout(unittest.TestCase):
-	def test_registry_fields_move_to_the_end_of_a_customized_field_order(self):
+	def _adjusted(self, current):
 		try:
 			from busca_cnpj import setup
 		except ModuleNotFoundError as exc:
 			self.skipTest(f"needs frappe: {exc}")
-		ours = [df["fieldname"] for df in setup.CUSTOM_FIELDS["Supplier"]]
-		current = ["supplier_name", "tax_id", "cnae_section", "cnaes", "country", "portal_users"]
 		with (
 			mock.patch.object(setup.frappe.db, "get_value", return_value=json.dumps(current)),
 			mock.patch.object(setup, "make_property_setter") as make,
 		):
 			setup.adjust_supplier_layout()
-		order = json.loads(make.call_args.args[3])
-		self.assertEqual(order, ["supplier_name", "tax_id", "country", "portal_users", *ours])
+		return setup, json.loads(make.call_args.args[3])
+
+	def test_registry_fields_follow_the_anchor_in_a_customized_field_order(self):
+		current = [
+			"supplier_name",
+			"tax_id",
+			"cnae_section",
+			"cnaes",
+			"image",
+			"defaults_section",
+			"portal_users",
+		]
+		setup, order = self._adjusted(current)
+		ours = [df["fieldname"] for df in setup.CUSTOM_FIELDS["Supplier"]]
+		self.assertEqual(setup.SUPPLIER_REGISTRY_ANCHOR, "image")
+		self.assertEqual(
+			order, ["supplier_name", "tax_id", "image", *ours, "defaults_section", "portal_users"]
+		)
+
+	def test_missing_anchor_puts_registry_fields_at_the_end(self):
+		setup, order = self._adjusted(["supplier_name", "cnaes", "portal_users"])
+		ours = [df["fieldname"] for df in setup.CUSTOM_FIELDS["Supplier"]]
+		self.assertEqual(order, ["supplier_name", "portal_users", *ours])
 
 	def test_no_customized_field_order_is_left_alone(self):
 		try:

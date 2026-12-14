@@ -24,11 +24,13 @@ that of the commit marked by the tag. The "Unreleased" entries come from commits
 
 ## Unreleased
 
-- Supplier keeps the full registry snapshot in a new last tab, "Dados Cadastrais": CNAEs (moved from the main tab),
+- Supplier keeps the full registry snapshot in one collapsible section, open by default, "Dados Cadastrais"
+  (`cnae_section`), at the end of the first section of the "Detalhes" tab (after `image`, before "Padrões"):
   `custom_busca_cnpj_trade_name` (Nome Fantasia), `custom_busca_cnpj_legal_nature` (Natureza Jurídica / Tipo
-  Empresarial) and `custom_busca_cnpj_partners` (Quadro Societário, child DocType `CNPJ Supplier Partner`), created by
-  `after_migrate`. `adjust_supplier_layout` moves these fields to the end of a customized `field_order` (Customize
-  Form), which would otherwise override `insert_after`.
+  Empresarial), CNAEs and `custom_busca_cnpj_partners` (Quadro Societário, child DocType `CNPJ Supplier Partner`),
+  created by `after_migrate`. `adjust_supplier_layout` places these fields after the anchor in a customized
+  `field_order` (Customize Form), which would otherwise override `insert_after`. Patch
+  `s02_remove_supplier_registry_tab` removes the unreleased "Dados Cadastrais" tab and inner section of v3.0.0/v3.1.0.
 - The write path moved to `apply_cnpj_data(supplier_name, data)` (not whitelisted). `confirm_cnpj_data` keeps its
   signature; when the Supplier already holds registry data (CNAEs or primary address) and an app registers the
   `busca_cnpj_change_handler` hook, the data goes to that handler instead of overwriting the Supplier. The dialog shows

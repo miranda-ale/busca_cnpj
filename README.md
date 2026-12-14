@@ -25,7 +25,7 @@ It is also used by another app on the bench: `integracoes_customizadas` depends 
     qualification as designation, phone and e-mail), both linked to the supplier, and sets them as primary. A failure
     in one of them does not undo the rest: it goes to the Error Log and the user receives a warning;
   - it also stores trade name, legal nature and the partners (QSA) on the Supplier; these and the CNAEs are in the
-    "Dados Cadastrais" tab.
+    collapsible "Dados Cadastrais" section (open by default) of the "Detalhes" tab.
 - **Already registered Supplier**: if the Supplier already holds registry data (CNAEs or primary address) and another
   app registers the `busca_cnpj_change_handler` hook (`handler(supplier_name, data) -> dict`), `confirm_cnpj_data`
   hands the data to it instead of overwriting the Supplier. The handler returns `{unchanged: true}` or

@@ -4,41 +4,25 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
+# Last field of the first section of the Supplier "Detalhes" tab (before "Padrões").
+SUPPLIER_REGISTRY_ANCHOR = "image"
+
 CUSTOM_FIELDS = {
 	"Supplier": [
-		# Registry data lives in its own last tab ("Dados Cadastrais"), after ERPNext's portal users tab.
-		{
-			"fieldname": "custom_busca_cnpj_registry_tab",
-			"fieldtype": "Tab Break",
-			"label": "Dados Cadastrais",
-			"insert_after": "column_break_1mqv",
-		},
+		# Registry data: one collapsible section, open by default, at the end of the "Detalhes" (first) tab.
 		{
 			"fieldname": "cnae_section",
 			"fieldtype": "Section Break",
-			"label": "CNAEs",
-			"insert_after": "custom_busca_cnpj_registry_tab",
-			"collapsible": 0,
-		},
-		{
-			"fieldname": "cnaes",
-			"fieldtype": "Table",
-			"label": "CNAEs",
-			"options": "CNPJ Supplier CNAE",
-			"insert_after": "cnae_section",
-		},
-		{
-			"fieldname": "custom_busca_cnpj_registry_section",
-			"fieldtype": "Section Break",
-			"label": "Dados Cadastrais (Receita Federal)",
-			"insert_after": "cnaes",
-			"collapsible": 0,
+			"label": "Dados Cadastrais",
+			"insert_after": SUPPLIER_REGISTRY_ANCHOR,
+			"collapsible": 1,
+			"collapsible_depends_on": "eval:true",
 		},
 		{
 			"fieldname": "custom_busca_cnpj_trade_name",
 			"fieldtype": "Data",
 			"label": "Nome Fantasia",
-			"insert_after": "custom_busca_cnpj_registry_section",
+			"insert_after": "cnae_section",
 		},
 		{
 			"fieldname": "custom_busca_cnpj_legal_nature",
@@ -47,11 +31,18 @@ CUSTOM_FIELDS = {
 			"insert_after": "custom_busca_cnpj_trade_name",
 		},
 		{
+			"fieldname": "cnaes",
+			"fieldtype": "Table",
+			"label": "CNAEs",
+			"options": "CNPJ Supplier CNAE",
+			"insert_after": "custom_busca_cnpj_legal_nature",
+		},
+		{
 			"fieldname": "custom_busca_cnpj_partners",
 			"fieldtype": "Table",
 			"label": "Quadro Societário",
 			"options": "CNPJ Supplier Partner",
-			"insert_after": "custom_busca_cnpj_legal_nature",
+			"insert_after": "cnaes",
 		},
 	],
 	"Employee": [
@@ -101,11 +92,10 @@ def adjust_address_layout():
 
 
 def adjust_supplier_layout():
-	"""Keep the registry fields together in the last tab ("Dados Cadastrais").
+	"""Keep the registry fields together right after SUPPLIER_REGISTRY_ANCHOR ("Detalhes" tab).
 
 	A `field_order` Property Setter (saved by Customize Form) overrides `insert_after`: when one exists, move this
-	app's Supplier fields to its end, in CUSTOM_FIELDS order. Fields of other apps placed after them by
-	`insert_after` (e.g. CLM's change history) follow them.
+	app's Supplier fields after the anchor (or to the end when the anchor is missing), in CUSTOM_FIELDS order.
 	"""
 	current = frappe.db.get_value(
 		"Property Setter",
@@ -114,9 +104,14 @@ def adjust_supplier_layout():
 	)
 	if not current:
 		return
+	current = json.loads(current)
 	ours = [df["fieldname"] for df in CUSTOM_FIELDS["Supplier"]]
-	fieldnames = [f for f in json.loads(current) if f not in ours] + ours
-	if json.loads(current) == fieldnames:
+	others = [f for f in current if f not in ours]
+	position = (
+		others.index(SUPPLIER_REGISTRY_ANCHOR) + 1 if SUPPLIER_REGISTRY_ANCHOR in others else len(others)
+	)
+	fieldnames = others[:position] + ours + others[position:]
+	if current == fieldnames:
 		return
 	make_property_setter("Supplier", None, "field_order", json.dumps(fieldnames), "Data", for_doctype=True)
 
