@@ -395,6 +395,21 @@ function _call_confirm(frm, data) {
 			if (!r.message) return;
 
 			const res = r.message;
+			// Supplier already registered: another app (e.g. CLM) handles the change instead of overwriting it.
+			if (res.unchanged) {
+				frappe.msgprint({
+					title: __("Consulta CNPJ"),
+					message: __("Nenhuma diferença em relação ao cadastro atual."),
+					indicator: "green",
+				});
+				return;
+			}
+			if (res.review) {
+				frm.busca_cnpj_review = res.review;
+				frm.trigger("busca_cnpj_review");
+				return;
+			}
+
 			const parts = [];
 			if (res.address) parts.push(__("Endereço"));
 			if (res.contact) parts.push(__("Contato"));

@@ -4,21 +4,45 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
+# Last field of the first section of the Supplier "Detalhes" tab (before "Padrões").
+SUPPLIER_REGISTRY_ANCHOR = "image"
+
 CUSTOM_FIELDS = {
 	"Supplier": [
+		# Registry data: one collapsible section, open by default, at the end of the "Detalhes" (first) tab.
 		{
 			"fieldname": "cnae_section",
 			"fieldtype": "Section Break",
-			"label": "CNAEs",
-			"insert_after": "tax_id",
+			"label": "Dados Cadastrais",
+			"insert_after": SUPPLIER_REGISTRY_ANCHOR,
 			"collapsible": 1,
+			"collapsible_depends_on": "eval:true",
+		},
+		{
+			"fieldname": "custom_busca_cnpj_trade_name",
+			"fieldtype": "Data",
+			"label": "Nome Fantasia",
+			"insert_after": "cnae_section",
+		},
+		{
+			"fieldname": "custom_busca_cnpj_legal_nature",
+			"fieldtype": "Data",
+			"label": "Natureza Jurídica / Tipo Empresarial",
+			"insert_after": "custom_busca_cnpj_trade_name",
 		},
 		{
 			"fieldname": "cnaes",
 			"fieldtype": "Table",
 			"label": "CNAEs",
 			"options": "CNPJ Supplier CNAE",
-			"insert_after": "cnae_section",
+			"insert_after": "custom_busca_cnpj_legal_nature",
+		},
+		{
+			"fieldname": "custom_busca_cnpj_partners",
+			"fieldtype": "Table",
+			"label": "Quadro Societário",
+			"options": "CNPJ Supplier Partner",
+			"insert_after": "cnaes",
 		},
 	],
 	"Employee": [
@@ -43,6 +67,7 @@ CUSTOM_FIELDS = {
 def after_install():
 	create_custom_fields(CUSTOM_FIELDS, update=True)
 	adjust_address_layout()
+	adjust_supplier_layout()
 	disable_legacy_cnpj_scripts()
 
 
@@ -64,6 +89,31 @@ def adjust_address_layout():
 	if current and json.loads(current) == fieldnames:
 		return
 	make_property_setter("Address", None, "field_order", json.dumps(fieldnames), "Data", for_doctype=True)
+
+
+def adjust_supplier_layout():
+	"""Keep the registry fields together right after SUPPLIER_REGISTRY_ANCHOR ("Detalhes" tab).
+
+	A `field_order` Property Setter (saved by Customize Form) overrides `insert_after`: when one exists, move this
+	app's Supplier fields after the anchor (or to the end when the anchor is missing), in CUSTOM_FIELDS order.
+	"""
+	current = frappe.db.get_value(
+		"Property Setter",
+		{"doc_type": "Supplier", "doctype_or_field": "DocType", "property": "field_order"},
+		"value",
+	)
+	if not current:
+		return
+	current = json.loads(current)
+	ours = [df["fieldname"] for df in CUSTOM_FIELDS["Supplier"]]
+	others = [f for f in current if f not in ours]
+	position = (
+		others.index(SUPPLIER_REGISTRY_ANCHOR) + 1 if SUPPLIER_REGISTRY_ANCHOR in others else len(others)
+	)
+	fieldnames = others[:position] + ours + others[position:]
+	if current == fieldnames:
+		return
+	make_property_setter("Supplier", None, "field_order", json.dumps(fieldnames), "Data", for_doctype=True)
 
 
 def after_migrate():

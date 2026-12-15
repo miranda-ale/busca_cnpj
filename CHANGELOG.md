@@ -24,6 +24,19 @@ that of the commit marked by the tag. The "Unreleased" entries come from commits
 
 ## Unreleased
 
+- Supplier keeps the full registry snapshot in one collapsible section, open by default, "Dados Cadastrais"
+  (`cnae_section`), at the end of the first section of the "Detalhes" tab (after `image`, before "Padrões"):
+  `custom_busca_cnpj_trade_name` (Nome Fantasia), `custom_busca_cnpj_legal_nature` (Natureza Jurídica / Tipo
+  Empresarial), CNAEs and `custom_busca_cnpj_partners` (Quadro Societário, child DocType `CNPJ Supplier Partner`),
+  created by `after_migrate`. `adjust_supplier_layout` places these fields after the anchor in a customized
+  `field_order` (Customize Form), which would otherwise override `insert_after`. Patch
+  `s02_remove_supplier_registry_tab` removes the unreleased "Dados Cadastrais" tab and inner section of v3.0.0/v3.1.0.
+- The write path moved to `apply_cnpj_data(supplier_name, data)` (not whitelisted). `confirm_cnpj_data` keeps its
+  signature; when the Supplier already holds registry data (CNAEs or primary address) and an app registers the
+  `busca_cnpj_change_handler` hook, the data goes to that handler instead of overwriting the Supplier. The dialog shows
+  "no differences" (`{unchanged: true}`) or, for `{review: {...}}`, stores it in `frm.busca_cnpj_review` and triggers the
+  form event `busca_cnpj_review` (CLM opens its registry change dialog).
+
 - Phase 2: DocType `CNAE Fornecedor` -> `CNPJ Supplier CNAE` with patch `s01_rename_cnae_doctype` (see `docs/adr-005-persisted-names-phase-2.md`).
 
 - Naming and language standardization (phase 1): identifiers in Python, JavaScript and tests renamed from Portuguese

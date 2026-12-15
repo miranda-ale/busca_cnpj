@@ -249,19 +249,47 @@ def lookup_cep(cep: str) -> dict:
 	}
 
 
+CHANGE_HANDLER_HOOK = "busca_cnpj_change_handler"
+
+
 @frappe.whitelist(methods=["POST"])
 def confirm_cnpj_data(supplier_name: str, data: str) -> dict:
+	"""Apply a CNPJ lookup to a Supplier.
+
+	When the Supplier already holds registry data and another app registered a `busca_cnpj_change_handler` hook,
+	the data is handed to that handler (e.g. CLM records a draft registry change) instead of overwriting the Supplier.
+	"""
 	if isinstance(data, str):
 		data = json.loads(data)
 
+	handlers = frappe.get_hooks(CHANGE_HANDLER_HOOK)
+	if handlers and _has_registry_data(supplier_name):
+		return frappe.get_attr(handlers[-1])(supplier_name, data)
+
+	return apply_cnpj_data(supplier_name, data)
+
+
+def _has_registry_data(supplier_name: str) -> bool:
+	"""True when the Supplier was already filled from a CNPJ lookup (CNAEs or primary address present)."""
+	if frappe.db.get_value("Supplier", supplier_name, "supplier_primary_address"):
+		return True
+	return bool(frappe.db.exists("CNPJ Supplier CNAE", {"parenttype": "Supplier", "parent": supplier_name}))
+
+
+def apply_cnpj_data(supplier_name: str, data: dict) -> dict:
+	"""Write CNPJ registry data (lookup_cnpj format) to the Supplier, its primary Address and Contact."""
 	supplier = frappe.get_doc("Supplier", supplier_name)
 	new_legal_name = data.get("razao_social", "")
 	old_name = supplier.name
 
-	supplier.tax_id = data.get("cnpj_formatado", "")
+	if data.get("cnpj_formatado"):
+		supplier.tax_id = data["cnpj_formatado"]
 	supplier.supplier_type = "Company"
+	supplier.custom_busca_cnpj_trade_name = data.get("nome_fantasia", "")
+	supplier.custom_busca_cnpj_legal_nature = data.get("natureza_juridica", "")
 
 	_update_cnaes(supplier, data.get("cnaes", []))
+	_update_partners(supplier, data.get("socios", []))
 
 	naming_by_name = frappe.defaults.get_global_default("supp_master_name") == "Supplier Name"
 
@@ -338,6 +366,16 @@ def _update_cnaes(supplier, cnaes: list[dict]):
 				"is_primary": cnae.get("is_primary", 0),
 			},
 		)
+
+
+def _update_partners(supplier, partners: list[dict]):
+	supplier.set("custom_busca_cnpj_partners", [])
+	for partner in partners:
+		if partner.get("nome"):
+			supplier.append(
+				"custom_busca_cnpj_partners",
+				{"partner_name": partner["nome"], "qualification": partner.get("qualificacao", "")},
+			)
 
 
 def _create_address(supplier_name: str, data: dict) -> str | None:
