@@ -4,21 +4,45 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
+# Last field of the first section of the Supplier "Detalhes" tab (before "Padrões").
+SUPPLIER_REGISTRY_ANCHOR = "image"
+
 CUSTOM_FIELDS = {
 	"Supplier": [
+		# Registry data: one collapsible section, open by default, at the end of the "Detalhes" (first) tab.
 		{
 			"fieldname": "cnae_section",
 			"fieldtype": "Section Break",
-			"label": "CNAEs",
-			"insert_after": "tax_id",
+			"label": "Dados Cadastrais",
+			"insert_after": SUPPLIER_REGISTRY_ANCHOR,
 			"collapsible": 1,
+			"collapsible_depends_on": "eval:true",
+		},
+		{
+			"fieldname": "custom_busca_cnpj_trade_name",
+			"fieldtype": "Data",
+			"label": "Nome Fantasia",
+			"insert_after": "cnae_section",
+		},
+		{
+			"fieldname": "custom_busca_cnpj_legal_nature",
+			"fieldtype": "Data",
+			"label": "Natureza Jurídica / Tipo Empresarial",
+			"insert_after": "custom_busca_cnpj_trade_name",
 		},
 		{
 			"fieldname": "cnaes",
 			"fieldtype": "Table",
 			"label": "CNAEs",
-			"options": "CNAE Fornecedor",
-			"insert_after": "cnae_section",
+			"options": "CNPJ Supplier CNAE",
+			"insert_after": "custom_busca_cnpj_legal_nature",
+		},
+		{
+			"fieldname": "custom_busca_cnpj_partners",
+			"fieldtype": "Table",
+			"label": "Quadro Societário",
+			"options": "CNPJ Supplier Partner",
+			"insert_after": "cnaes",
 		},
 	],
 	"Employee": [
@@ -42,28 +66,54 @@ CUSTOM_FIELDS = {
 
 def after_install():
 	create_custom_fields(CUSTOM_FIELDS, update=True)
-	ajustar_layout_address()
-	desativar_scripts_cnpj_legado()
+	adjust_address_layout()
+	adjust_supplier_layout()
+	disable_legacy_cnpj_scripts()
 
 
-def ajustar_layout_address():
-	"""Rotula o CEP e o coloca logo abaixo do tipo de endereço, antes do logradouro."""
+def adjust_address_layout():
+	"""Label the postal code (CEP) and place it right below the address type, before the street line."""
 	make_property_setter("Address", "pincode", "label", "CEP", "Data")
 
-	campos = [df.fieldname for df in frappe.get_meta("Address", cached=False).fields]
-	if "pincode" not in campos or "address_type" not in campos:
+	fieldnames = [df.fieldname for df in frappe.get_meta("Address", cached=False).fields]
+	if "pincode" not in fieldnames or "address_type" not in fieldnames:
 		return
-	campos.remove("pincode")
-	campos.insert(campos.index("address_type") + 1, "pincode")
+	fieldnames.remove("pincode")
+	fieldnames.insert(fieldnames.index("address_type") + 1, "pincode")
 
-	atual = frappe.db.get_value(
+	current = frappe.db.get_value(
 		"Property Setter",
 		{"doc_type": "Address", "doctype_or_field": "DocType", "property": "field_order"},
 		"value",
 	)
-	if atual and json.loads(atual) == campos:
+	if current and json.loads(current) == fieldnames:
 		return
-	make_property_setter("Address", None, "field_order", json.dumps(campos), "Data", for_doctype=True)
+	make_property_setter("Address", None, "field_order", json.dumps(fieldnames), "Data", for_doctype=True)
+
+
+def adjust_supplier_layout():
+	"""Keep the registry fields together right after SUPPLIER_REGISTRY_ANCHOR ("Detalhes" tab).
+
+	A `field_order` Property Setter (saved by Customize Form) overrides `insert_after`: when one exists, move this
+	app's Supplier fields after the anchor (or to the end when the anchor is missing), in CUSTOM_FIELDS order.
+	"""
+	current = frappe.db.get_value(
+		"Property Setter",
+		{"doc_type": "Supplier", "doctype_or_field": "DocType", "property": "field_order"},
+		"value",
+	)
+	if not current:
+		return
+	current = json.loads(current)
+	ours = [df["fieldname"] for df in CUSTOM_FIELDS["Supplier"]]
+	others = [f for f in current if f not in ours]
+	position = (
+		others.index(SUPPLIER_REGISTRY_ANCHOR) + 1 if SUPPLIER_REGISTRY_ANCHOR in others else len(others)
+	)
+	fieldnames = others[:position] + ours + others[position:]
+	if current == fieldnames:
+		return
+	make_property_setter("Supplier", None, "field_order", json.dumps(fieldnames), "Data", for_doctype=True)
 
 
 def after_migrate():
@@ -81,23 +131,23 @@ LEGACY_MARKERS = (
 )
 
 
-def desativar_scripts_cnpj_legado():
-	"""Desliga Client/Server Script do site que ainda validam CNPJ só com dígitos."""
-	_desativar_client_scripts()
-	_desativar_server_scripts()
+def disable_legacy_cnpj_scripts():
+	"""Disable site Client/Server Scripts that still validate CNPJ with digits only."""
+	_disable_client_scripts()
+	_disable_server_scripts()
 
 
-def _texto_legado(script: str) -> bool:
-	texto = (script or "").lower()
-	if any(m in texto for m in LEGACY_MARKERS):
+def _is_legacy_script(script: str) -> bool:
+	text = (script or "").lower()
+	if any(m in text for m in LEGACY_MARKERS):
 		return True
-	if "cnpj inválido" in texto or "cnpj invalido" in texto:
-		ascii_novo = "charcodeat" in texto or "ord(" in texto or "- 48" in texto
-		return not ascii_novo
+	if "cnpj inválido" in text or "cnpj invalido" in text:
+		has_new_ascii_logic = "charcodeat" in text or "ord(" in text or "- 48" in text
+		return not has_new_ascii_logic
 	return False
 
 
-def _desativar_client_scripts():
+def _disable_client_scripts():
 	if not frappe.db.exists("DocType", "Client Script"):
 		return
 	scripts = frappe.get_all(
@@ -106,13 +156,13 @@ def _desativar_client_scripts():
 		fields=["name", "script"],
 	)
 	for row in scripts:
-		if not _texto_legado(row.script):
+		if not _is_legacy_script(row.script):
 			continue
 		frappe.db.set_value("Client Script", row.name, "enabled", 0, update_modified=False)
 		frappe.logger("busca_cnpj").info("Client Script legado desativado: %s", row.name)
 
 
-def _desativar_server_scripts():
+def _disable_server_scripts():
 	if not frappe.db.exists("DocType", "Server Script"):
 		return
 	scripts = frappe.get_all(
@@ -121,7 +171,12 @@ def _desativar_server_scripts():
 		fields=["name", "script"],
 	)
 	for row in scripts:
-		if not _texto_legado(row.script):
+		if not _is_legacy_script(row.script):
 			continue
 		frappe.db.set_value("Server Script", row.name, "disabled", 1, update_modified=False)
 		frappe.logger("busca_cnpj").info("Server Script legado desativado: %s", row.name)
+
+
+# Deprecated aliases kept for the old public names; remove after external callers migrate.
+ajustar_layout_address = adjust_address_layout
+desativar_scripts_cnpj_legado = disable_legacy_cnpj_scripts
