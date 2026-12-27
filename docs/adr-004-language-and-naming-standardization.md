@@ -10,7 +10,7 @@ The 10 Frappe apps of the ecosystem (`bhcl_site`, `rh_brasil`, `busca_cnpj`, `in
 `assinatura_eletronica`, `clm`, `pdf_ocr`, `pulse_gestor`, `pulse_finance`, `pulse_process`) are being prepared to be
 unified and migrated from Frappe v15 to v16. They mixed Portuguese and English in documentation, comments,
 identifiers and filenames, which makes cross-app review and code moving harder. The target standard is the one
-already used by `clm`: `clm/docs/naming-conventions.md` and `clm/docs/fixtures-and-migrations.md`.
+already used by `clm`: [naming-conventions.md](https://github.com/still-pulse/pulse_platform/blob/develop/docs/standards/naming-conventions.md) and [fixtures-and-migrations.md](https://github.com/still-pulse/pulse_platform/blob/develop/docs/standards/fixtures-and-migrations.md).
 
 This ADR records the phase 1 decisions and what changed in `busca_cnpj`. Phase 1 is limited to naming and language:
 it changes no DocType name, fieldname, role, persisted string or user-facing text (that is phase 2).
