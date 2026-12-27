@@ -3,7 +3,7 @@
 APP="busca_cnpj"
 FRAPPE_REF="version-15"
 
-# Apps installed on the bench before this one, in order: name, repository, ref ("private" needs CLM_REPO_TOKEN).
+# Apps installed on the bench before this one, in order: name, repository, ref ("private": downloaded beforehand).
 BENCH_APPS=(
 	"erpnext frappe/erpnext version-15"
 )
