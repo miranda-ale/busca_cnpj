@@ -30,8 +30,8 @@ jobs:
 
       - name: Check commit titles
         run: |
-          npm install @commitlint/cli @commitlint/config-conventional conventional-changelog-conventionalcommits
-          npx commitlint --verbose --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
+          bash ci/ci.sh commits-prepare
+          bash ci/ci.sh commits ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}
 
   linter:
     name: 'Frappe Linter'
@@ -45,27 +45,22 @@ jobs:
           cache: pip
       # Passos de pre-commit/action@v3.0.1 (composite que usa actions/cache@v4 em Node 20 deprecado),
       # reescritos aqui para usar actions/cache@v6.
-      - name: Install pre-commit
-        run: python -m pip install pre-commit
-
       - name: Cache pre-commit
         uses: actions/cache@v6
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-3|${{ env.pythonLocation }}|${{ hashFiles('.pre-commit-config.yaml') }}
 
-      - name: Run pre-commit
-        run: pre-commit run --show-diff-on-failure --color=always --all-files
+      - name: Install the linters
+        run: bash ci/ci.sh lint-prepare
 
-      - name: Download Semgrep rules
-        run: git clone --depth 1 https://github.com/frappe/semgrep-rules.git frappe-semgrep-rules
+      - name: Run pre-commit
+        run: bash ci/ci.sh pre-commit
 
       # Varredura completa do repositório (PR, push na main e dispatch), sem modo diff do `semgrep ci`;
       # qualquer achado reprova o job (--error).
       - name: Run Semgrep rules
-        run: |
-          pip install semgrep
-          semgrep scan --error --metrics=off --config ./frappe-semgrep-rules/rules --config r/python.lang.correctness .
+        run: bash ci/ci.sh semgrep
 
   deps-vulnerable-check:
     name: 'Vulnerable Dependency Check'
@@ -88,10 +83,7 @@ jobs:
             ${{ runner.os }}-
 
       - name: Install and run pip-audit
-        run: |
-          pip install pip-audit
-          cd ${GITHUB_WORKSPACE}
-          pip-audit --desc on .
+        run: bash ci/ci.sh audit
 
   # Informativo: audita o stack Frappe nas versões usadas (branch version-15) e não bloqueia o gate.
   deps-vulnerable-check-stack:
