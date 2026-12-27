@@ -1,5 +1,9 @@
 # Busca CNPJ (`busca_cnpj`)
 
+> **Developers and agents:** before any change, read
+> [pulse_platform/docs/START-HERE.md](https://github.com/still-pulse/pulse_platform/blob/develop/docs/START-HERE.md)
+> (private repository). See [AGENTS.md](AGENTS.md).
+
 Brazilian CNPJ (company tax ID) and CEP (postal code) lookup integrated with ERPNext records. It fills the
 **Supplier** (`Supplier`) from public Federal Revenue Service (Receita Federal) data sources and speeds up addresses
 in **Address** (`Address`) and **Employee** (`Employee`). Current version: **2.0.0** (see
