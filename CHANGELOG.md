@@ -24,6 +24,7 @@ that of the commit marked by the tag. The "Unreleased" entries come from commits
 
 ## Unreleased
 
+- `confirm_cnpj_data` and its alias `confirmar_dados_cnpj` require write permission on Supplier.
 - Supplier keeps the full registry snapshot in one collapsible section, open by default, "Dados Cadastrais"
   (`cnae_section`), at the end of the first section of the "Detalhes" tab (after `image`, before "Padrões"):
   `custom_busca_cnpj_trade_name` (Nome Fantasia), `custom_busca_cnpj_legal_nature` (Natureza Jurídica / Tipo
