@@ -181,6 +181,7 @@ class TestConfirmCnpjData(unittest.TestCase):
 			mock.patch.object(api.frappe.db, "commit") as commit,
 			mock.patch.object(api, "_create_address", return_value=None),
 			mock.patch.object(api, "_create_contact", return_value=None),
+			mock.patch.object(api, "_check_supplier_write"),
 		):
 			try:
 				result = getattr(api, function_name)("Antigo", json.dumps(data))
@@ -235,6 +236,7 @@ class TestConfirmRoutesRegisteredSupplier(unittest.TestCase):
 			mock.patch.object(api.frappe, "get_attr", return_value=handler),
 			mock.patch.object(api, "_has_registry_data", return_value=registered),
 			mock.patch.object(api, "apply_cnpj_data", return_value={"supplier": "X"}) as apply,
+			mock.patch.object(api, "_check_supplier_write"),
 		):
 			result = api.confirm_cnpj_data("X", json.dumps({"razao_social": "X"}))
 		return result, handler, apply
