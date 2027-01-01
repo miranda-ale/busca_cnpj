@@ -254,11 +254,13 @@ CHANGE_HANDLER_HOOK = "busca_cnpj_change_handler"
 
 @frappe.whitelist(methods=["POST"])
 def confirm_cnpj_data(supplier_name: str, data: str) -> dict:
-	"""Apply a CNPJ lookup to a Supplier.
+	"""Apply a CNPJ lookup to a Supplier. Requires write permission on Supplier.
 
 	When the Supplier already holds registry data and another app registered a `busca_cnpj_change_handler` hook,
 	the data is handed to that handler (e.g. CLM records a draft registry change) instead of overwriting the Supplier.
 	"""
+	_check_supplier_write(supplier_name)
+
 	if isinstance(data, str):
 		data = json.loads(data)
 
@@ -267,6 +269,16 @@ def confirm_cnpj_data(supplier_name: str, data: str) -> dict:
 		return frappe.get_attr(handlers[-1])(supplier_name, data)
 
 	return apply_cnpj_data(supplier_name, data)
+
+
+def _check_supplier_write(supplier_name: str) -> None:
+	"""Require write permission on the Supplier; a missing one raises the same error as a forbidden one."""
+	if not (
+		supplier_name
+		and frappe.db.exists("Supplier", supplier_name)
+		and frappe.has_permission("Supplier", "write", supplier_name)
+	):
+		frappe.throw(_("Sem permissão para alterar este fornecedor."), frappe.PermissionError)
 
 
 def _has_registry_data(supplier_name: str) -> bool:
